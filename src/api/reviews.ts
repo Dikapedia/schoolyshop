@@ -18,6 +18,20 @@ const reviewListSchema = z.object({
   meta: z.object({ total: z.number() }).passthrough().optional(),
 });
 
+const productReviewRowSchema = z.object({
+  id: z.number(),
+  productId: z.number().nullable(),
+  productName: z.string(),
+  rating: z.number(),
+  comment: z.string(),
+  submittedAt: z.string(),
+});
+
+const productReviewListSchema = z.object({
+  data: z.array(productReviewRowSchema),
+  meta: z.object({ total: z.number() }).passthrough().optional(),
+});
+
 const createdReviewsSchema = z.object({ data: z.array(reviewRowSchema) });
 
 /** Bentuk ulasan yang dipakai komponen lama (ID sebagai string). */
@@ -41,6 +55,19 @@ function toReview(row: z.infer<typeof reviewRowSchema>): Review {
   return {
     orderId: String(row.orderId),
     productId: String(row.productId ?? row.orderItemId ?? ""),
+    productName: row.productName,
+    rating: row.rating,
+    comment: row.comment,
+    submittedAt: row.submittedAt,
+  };
+}
+
+function toProductReview(
+  row: z.infer<typeof productReviewRowSchema>,
+): Review {
+  return {
+    orderId: "",
+    productId: String(row.productId ?? ""),
     productName: row.productName,
     rating: row.rating,
     comment: row.comment,
@@ -79,15 +106,13 @@ export async function createReviews(
   return payload.data.map(toReview);
 }
 
-/**
- * Ulasan milik pengguna untuk satu produk.
- *
- * Backend belum menyediakan endpoint ulasan publik per produk; daftar ini
- * berasal dari GET /reviews sehingga hanya memuat ulasan pengguna sendiri.
- */
+/** GET /products/:id/reviews — ulasan publik semua pembeli. */
 export async function listProductReviews(productId: string): Promise<Review[]> {
-  const all = await listReviews();
-  return all.filter((review) => review.productId === productId);
+  const payload = await request(
+    `/products/${encodeURIComponent(productId)}/reviews?perPage=50`,
+    { responseSchema: productReviewListSchema },
+  );
+  return payload.data.map(toProductReview);
 }
 
 /** Hook ulasan produk; gagal/401 dianggap belum ada ulasan. */

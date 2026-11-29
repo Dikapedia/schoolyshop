@@ -89,7 +89,7 @@ menyediakan query parameter yang konsisten, misalnya:
 | Pesanan | `GET /orders`, `GET /orders/:id`, `POST /orders/:id/receive`, `GET /orders/:id/invoice` |
 | Pembayaran | `POST /payments`, `GET /payments/:id`, webhook Midtrans |
 | Pengembalian | `GET /returns`, `POST /returns`, `POST /returns/:id/photos` |
-| Ulasan | `GET /reviews`, `POST /orders/:id/reviews` |
+| Ulasan | `GET /reviews`, `GET /products/:id/reviews`, `POST /orders/:id/reviews` |
 | Pelacakan | `GET /shipments/track?q=` |
 | Admin pesanan | `GET /admin/orders`, `GET /admin/orders/:id`, `POST /admin/orders/:id/verify` |
 | Admin pengiriman | `GET /admin/shipments`, `GET /admin/shipments/:id`, `POST /admin/shipments`, `GET /admin/shipments/:id/tracking` |
@@ -124,9 +124,10 @@ menyediakan query parameter yang konsisten, misalnya:
 
 #### `/produk/[slug]` (Detail Produk)
 
-- **Data:** detail produk, deskripsi, seller, produk terkait.
+- **Data:** detail produk, deskripsi, seller, produk terkait, ulasan pembeli.
 - **Aksi:** pilih ukuran/varian, tambah ke keranjang, buka produk terkait.
-- **Endpoint:** `GET /products/:slug`, `GET /products/:id/related`.
+- **Endpoint:** `GET /products/:slug`, `GET /products/:id/related`,
+  `GET /products/:id/reviews` (publik, paginasi, terbaru dulu).
 - **TODO(backend):** varian ukuran (`S`, `M`, `L`, `XL`, `XXL`) dan stok per
   varian masih hardcoded di UI. Perlu kontrak `variants[]` berisi `sku`,
   `size`, `stock`, dan `priceAdjustment` bila ada.
