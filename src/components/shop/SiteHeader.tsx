@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useRef, useEffect, type FormEvent } from "react";
+import { Suspense, useState, useRef, useEffect, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { CartIcon, SearchIcon, ShoppingBagIcon } from "@/components/icons";
 import { clearSession } from "@/api/auth";
 import { useSession, useSessionSync } from "@/api/auth";
@@ -24,6 +24,29 @@ const outlineButton =
   "inline-flex h-9 items-center rounded-lg border border-blue-600 px-4 text-sm font-semibold text-blue-600 transition hover:bg-blue-50";
 const solidButton =
   "inline-flex h-9 items-center rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-700";
+
+// Menu ini hanya relevan saat berada di alur pengembalian, agar navigasi
+// utama di halaman lain tidak ikut melebar.
+function ReturnFlowNavLink({
+  enabled,
+  className,
+}: {
+  enabled: boolean;
+  className: string;
+}) {
+  const pathname = usePathname();
+  const inReturnFlow =
+    pathname.startsWith("/pesanan/retur") ||
+    pathname.startsWith("/pesanan/status-pengembalian");
+
+  if (!enabled || !inReturnFlow) return null;
+
+  return (
+    <Link href="/pesanan/status-pengembalian" className={className}>
+      Status Pengembalian
+    </Link>
+  );
+}
 
 export default function SiteHeader() {
   const router = useRouter();
@@ -54,16 +77,6 @@ export default function SiteHeader() {
 
   const linkClass =
     "whitespace-nowrap text-sm font-medium text-slate-700 transition hover:text-blue-600";
-
-  const navItems: NavItem[] = session
-    ? [
-        ...NAV,
-        {
-          label: "Status Pengembalian",
-          href: "/pesanan/status-pengembalian",
-        },
-      ]
-    : NAV;
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
@@ -115,7 +128,7 @@ export default function SiteHeader() {
           aria-label="Navigasi utama"
           className="order-4 flex w-full items-center gap-5 overflow-x-auto lg:order-3 lg:w-auto lg:gap-6"
         >
-          {navItems.map((item) =>
+          {NAV.map((item) =>
             item.external ? (
               <a
                 key={item.label}
@@ -132,6 +145,12 @@ export default function SiteHeader() {
               </Link>
             ),
           )}
+          <Suspense fallback={null}>
+            <ReturnFlowNavLink
+              enabled={Boolean(session)}
+              className={linkClass}
+            />
+          </Suspense>
         </nav>
 
         {/* Keranjang dan akun */}
