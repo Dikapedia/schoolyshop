@@ -75,8 +75,11 @@ function LacakPengirimanContent({ initialQuery }: { initialQuery: string }) {
 
   if (!session) return null;
 
-  const mapQuery = tracking?.history.at(-1)?.location || "Indonesia";
+  const mapQuery = tracking?.history.at(-1)?.location?.trim() || "Semarang";
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
+  const mapEmbedUrl = `https://maps.google.com/maps?q=${encodeURIComponent(
+    mapQuery,
+  )}&z=13&hl=id&output=embed`;
 
   return (
     <div className={`${inter.className} flex min-h-screen flex-col bg-slate-50 text-slate-900`}>
@@ -112,12 +115,37 @@ function LacakPengirimanContent({ initialQuery }: { initialQuery: string }) {
                 </a>
               )}
             </div>
-            <div className="mt-3 grid h-64 place-items-center rounded-lg bg-slate-100 text-center">
-              <div>
-                <p className="text-sm font-semibold text-slate-700">{tracking ? mapQuery : "Masukkan resi untuk melihat lokasi"}</p>
-                <p className="mt-1 text-xs text-slate-500">Lokasi berdasarkan event tracking terakhir.</p>
+            {tracking ? (
+              <div className="mt-3 overflow-hidden rounded-lg border border-slate-200">
+                <iframe
+                  title={`Lokasi terakhir ${mapQuery}`}
+                  src={mapEmbedUrl}
+                  className="h-64 w-full border-0"
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  allowFullScreen
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-3 py-2">
+                  <p className="text-xs font-semibold text-slate-700">
+                    {mapQuery}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Lokasi berdasarkan event tracking terakhir.
+                  </p>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="mt-3 grid h-64 place-items-center rounded-lg bg-slate-100 text-center">
+                <div>
+                  <p className="text-sm font-semibold text-slate-700">
+                    Masukkan resi untuk melihat lokasi
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Peta akan tampil setelah pengiriman ditemukan.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
 
           {loading && submittedQuery && (
