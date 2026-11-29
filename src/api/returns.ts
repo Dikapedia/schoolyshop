@@ -67,8 +67,10 @@ export function returnStatusTone(status: ReturnStatus): string {
 
 /** Bentuk retur yang dipakai halaman lama (ID sebagai string). */
 export const returnItemSchema = z.object({
+  orderItemId: z.number().nullable(),
   productId: z.string(),
   name: z.string(),
+  variantId: z.number().nullable(),
   variantSize: z.string().nullable(),
   qty: z.number(),
   reason: z.string(),
@@ -114,8 +116,10 @@ function toReturn(row: z.infer<typeof returnRowSchema>): ReturnRequest {
     refundMethod: row.refundMethod,
     refundProofUrl: row.refundProofUrl,
     items: row.items.map((item) => ({
+      orderItemId: item.orderItemId,
       productId: String(item.productId ?? item.orderItemId ?? item.id),
       name: item.productName,
+      variantId: item.variantId,
       variantSize: item.variantSize,
       qty: item.qty,
       reason: item.reason,

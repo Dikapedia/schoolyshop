@@ -271,9 +271,7 @@ export default function PesananPage() {
                     <div className="mt-4 flex justify-end border-t border-slate-100 pt-3">
                       <button
                         onClick={() =>
-                          router.push(
-                            `/pesanan/status-pengembalian#retur-${item.id}`,
-                          )
+                          router.push(`/pesanan/status-pengembalian/${item.id}`)
                         }
                         className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                       >
@@ -430,7 +428,7 @@ export default function PesananPage() {
                           <button
                             onClick={() =>
                               router.push(
-                                `/pesanan/status-pengembalian#retur-${activeReturn.id}`,
+                                `/pesanan/status-pengembalian/${activeReturn.id}`,
                               )
                             }
                             className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700 hover:bg-orange-100"
