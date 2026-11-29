@@ -42,14 +42,47 @@ const returnRowSchema = z.object({
 
 const returnListSchema = z.object({ data: z.array(returnRowSchema) });
 
+/** Status retur yang masih berjalan. Dipakai untuk menyembunyikan aksi ganda. */
+export const ACTIVE_RETURN_STATUSES: ReturnStatus[] = [
+  "Menunggu Keputusan",
+  "Disetujui",
+];
+
+export function isActiveReturn(value: Pick<ReturnRequest, "status">): boolean {
+  return ACTIVE_RETURN_STATUSES.includes(value.status);
+}
+
+export function returnStatusTone(status: ReturnStatus): string {
+  switch (status) {
+    case "Menunggu Keputusan":
+      return "bg-amber-50 text-amber-700";
+    case "Disetujui":
+      return "bg-emerald-50 text-emerald-700";
+    case "Ditolak":
+      return "bg-red-50 text-red-700";
+    default:
+      return "bg-slate-100 text-slate-700";
+  }
+}
+
 /** Bentuk retur yang dipakai halaman lama (ID sebagai string). */
 export const returnItemSchema = z.object({
   productId: z.string(),
   name: z.string(),
+  variantSize: z.string().nullable(),
   qty: z.number(),
   reason: z.string(),
 });
 export type ReturnItem = z.infer<typeof returnItemSchema>;
+
+export const returnPhotoSchema = z.object({
+  id: z.number(),
+  url: z.string(),
+  originalName: z.string(),
+  mimeType: z.string(),
+  size: z.number(),
+});
+export type ReturnPhoto = z.infer<typeof returnPhotoSchema>;
 
 export const returnRequestSchema = z.object({
   id: z.string(),
@@ -57,7 +90,11 @@ export const returnRequestSchema = z.object({
   status: returnStatusSchema,
   adminNote: z.string().nullable(),
   submittedAt: z.string(),
+  decisionAt: z.string().nullable(),
+  refundMethod: z.string().nullable(),
+  refundProofUrl: z.string().nullable(),
   items: z.array(returnItemSchema),
+  photos: z.array(returnPhotoSchema),
 });
 export type ReturnRequest = z.infer<typeof returnRequestSchema>;
 
@@ -73,12 +110,17 @@ function toReturn(row: z.infer<typeof returnRowSchema>): ReturnRequest {
     status: row.status,
     adminNote: row.adminNote,
     submittedAt: row.submittedAt,
+    decisionAt: row.decisionAt,
+    refundMethod: row.refundMethod,
+    refundProofUrl: row.refundProofUrl,
     items: row.items.map((item) => ({
       productId: String(item.productId ?? item.orderItemId ?? item.id),
       name: item.productName,
+      variantSize: item.variantSize,
       qty: item.qty,
       reason: item.reason,
     })),
+    photos: row.photos,
   };
 }
 

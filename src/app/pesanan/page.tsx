@@ -18,10 +18,20 @@ import {
   paymentStatusTone,
   type CustomerOrder,
 } from "@/api/customer/orders";
+import {
+  isActiveReturn,
+  listReturns,
+  returnStatusTone,
+  type ReturnRequest,
+} from "@/api/returns";
 import { site } from "@/lib/site";
 
 function orderCode(id: number): string {
   return `#${String(id).padStart(6, "0")}`;
+}
+
+function returnCode(id: string): string {
+  return `RET-${id.padStart(6, "0")}`;
 }
 
 function sellerText(order: CustomerOrder): string {
@@ -35,6 +45,7 @@ export default function PesananPage() {
   const router = useRouter();
   const session = useSession();
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
+  const [returns, setReturns] = useState<ReturnRequest[]>([]);
   const [activeTab, setActiveTab] = useState<string>("Semua");
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -48,10 +59,15 @@ export default function PesananPage() {
     const id = session.id;
     let active = true;
 
-    listCustomerOrders()
-      .then((data) => {
+    Promise.all([
+      listCustomerOrders(),
+      // Retur bersifat pelengkap: kalau gagal, riwayat pesanan tetap tampil.
+      listReturns().catch(() => [] as ReturnRequest[]),
+    ])
+      .then(([orderData, returnData]) => {
         if (!active) return;
-        setOrders(data);
+        setOrders(orderData);
+        setReturns(returnData);
         setError("");
       })
       .catch((cause: unknown) => {
@@ -69,6 +85,20 @@ export default function PesananPage() {
 
   const loading = Boolean(session) && loadedFor !== session?.id;
 
+  const activeReturnByOrder = useMemo(() => {
+    const map = new Map<number, ReturnRequest>();
+
+    // listReturns sudah urut terbaru, jadi entri pertama adalah retur aktif terakhir.
+    for (const item of returns) {
+      const orderId = Number(item.orderId);
+      if (Number.isFinite(orderId) && isActiveReturn(item) && !map.has(orderId)) {
+        map.set(orderId, item);
+      }
+    }
+
+    return map;
+  }, [returns]);
+
   const filteredOrders = useMemo(
     () =>
       activeTab === "Semua"
@@ -76,6 +106,12 @@ export default function PesananPage() {
         : orders.filter((order) => order.status === activeTab),
     [orders, activeTab],
   );
+
+  function tabCount(tab: { value: string }): number {
+    if (tab.value === "Semua") return orders.length;
+    if (tab.value === "Dalam Pengembalian") return returns.length;
+    return orders.filter((order) => order.status === tab.value).length;
+  }
 
   const waitingPayment = orders.filter(
     (order) => order.status === "Menunggu Pembayaran",
@@ -121,9 +157,7 @@ export default function PesananPage() {
           <div className="mb-6 flex flex-wrap items-center gap-2 border-b border-slate-200 pb-4">
             {CUSTOMER_ORDER_TABS.map((tab) => {
               const isActive = activeTab === tab.value;
-              const count = orders.filter(
-                (order) => tab.value === "Semua" || order.status === tab.value,
-              ).length;
+              const count = tabCount(tab);
               return (
                 <button
                   key={tab.value}
@@ -156,6 +190,99 @@ export default function PesananPage() {
                   />
                 ))}
               </div>
+            ) : activeTab === "Dalam Pengembalian" ? (
+              returns.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
+                  <p className="text-base font-semibold text-slate-900">
+                    Belum ada pengembalian
+                  </p>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Ajukan pengembalian dari pesanan berstatus Dikirim atau Selesai.
+                  </p>
+                  <button
+                    onClick={() => setActiveTab("Semua")}
+                    className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700"
+                  >
+                    Lihat Riwayat Pesanan
+                  </button>
+                </div>
+              ) : (
+                returns.map((item) => (
+                  <div
+                    key={item.id}
+                    id={`retur-${item.id}`}
+                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                  >
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                      <div className="flex items-center gap-3">
+                        <span className="text-sm font-bold text-slate-900">
+                          {returnCode(item.id)}
+                        </span>
+                        <span className="text-xs text-slate-400">•</span>
+                        <span className="text-xs text-slate-500">
+                          Order {orderCode(Number(item.orderId))}
+                        </span>
+                      </div>
+                      <span
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${returnStatusTone(item.status)}`}
+                      >
+                        {item.status}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-slate-500">
+                      Diajukan{" "}
+                      {new Date(item.submittedAt).toLocaleString("id-ID", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                      {item.decisionAt
+                        ? ` • Diputuskan ${new Date(item.decisionAt).toLocaleString("id-ID", {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          })}`
+                        : ""}
+                    </p>
+
+                    <ul className="mt-3 space-y-2">
+                      {item.items.map((entry, index) => (
+                        <li
+                          key={`${item.id}-${index}`}
+                          className="text-sm text-slate-700"
+                        >
+                          <span className="font-medium">{entry.name}</span>
+                          {entry.variantSize ? ` • Ukuran ${entry.variantSize}` : ""}{" "}
+                          <span className="text-xs text-slate-500">
+                            (Qty: {entry.qty})
+                          </span>
+                          <span className="block text-xs text-slate-500">
+                            {entry.reason}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    {item.refundMethod && (
+                      <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+                        Metode pengembalian dana: {item.refundMethod}
+                      </p>
+                    )}
+
+                    <div className="mt-4 flex justify-end border-t border-slate-100 pt-3">
+                      <button
+                        onClick={() =>
+                          router.push(
+                            `/pesanan/status-pengembalian#retur-${item.id}`,
+                          )
+                        }
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        Lihat Status
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )
             ) : filteredOrders.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
                 <p className="text-base font-semibold text-slate-900">
@@ -181,6 +308,7 @@ export default function PesananPage() {
                 const image = resolveImageUrl(firstItem?.productImage);
                 const qty = order.items.reduce((sum, item) => sum + item.qty, 0);
                 const canPay = order.status === "Menunggu Pembayaran";
+                const activeReturn = activeReturnByOrder.get(order.id);
 
                 return (
                   <div
@@ -296,6 +424,27 @@ export default function PesananPage() {
                           Beri Ulasan
                         </button>
                       )}
+
+                      {(order.status === "Dikirim" || order.status === "Selesai") &&
+                        (activeReturn ? (
+                          <button
+                            onClick={() =>
+                              router.push(
+                                `/pesanan/status-pengembalian#retur-${activeReturn.id}`,
+                              )
+                            }
+                            className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700 hover:bg-orange-100"
+                          >
+                            Lihat Pengembalian
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => router.push(`/pesanan/retur?id=${order.id}`)}
+                            className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700 hover:bg-orange-100"
+                          >
+                            Ajukan Pengembalian
+                          </button>
+                        ))}
                     </div>
                   </div>
                 );
