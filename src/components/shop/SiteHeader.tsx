@@ -55,6 +55,16 @@ export default function SiteHeader() {
   const linkClass =
     "whitespace-nowrap text-sm font-medium text-slate-700 transition hover:text-blue-600";
 
+  const navItems: NavItem[] = session
+    ? [
+        ...NAV,
+        {
+          label: "Status Pengembalian",
+          href: "/pesanan/status-pengembalian",
+        },
+      ]
+    : NAV;
+
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 lg:flex-nowrap lg:gap-6">
@@ -105,7 +115,7 @@ export default function SiteHeader() {
           aria-label="Navigasi utama"
           className="order-4 flex w-full items-center gap-5 overflow-x-auto lg:order-3 lg:w-auto lg:gap-6"
         >
-          {NAV.map((item) =>
+          {navItems.map((item) =>
             item.external ? (
               <a
                 key={item.label}
