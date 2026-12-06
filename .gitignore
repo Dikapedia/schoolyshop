@@ -41,3 +41,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# laporan private (jangan di-push)
+/docs/laporan-ai-pair/
+/docs/Laporan-AI-Pair-Programming-Pertemuan-13.pdf
+/docs/*.pptx
+/docs/~$*
