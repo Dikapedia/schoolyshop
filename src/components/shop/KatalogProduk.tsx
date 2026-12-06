@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCategories, useProducts } from "@/api/products";
 import ProductCard from "./ProductCard";
 
@@ -24,13 +24,14 @@ const PRICE_BUCKETS = [
 const PAGE_SIZE = 12;
 
 export default function KatalogProduk() {
+  const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const query = (searchParams.get("q") ?? "").trim().toLowerCase();
 
   const { data: products, loading, error, reload } = useProducts();
   const { data: categories } = useCategories();
 
-  const [selectedCats, setSelectedCats] = useState<string[]>([]);
   const [selectedPrices, setSelectedPrices] = useState<number[]>([]);
   const [sort, setSort] = useState<SortValue>("relevan");
   const [page, setPage] = useState(1);
@@ -44,10 +45,19 @@ export default function KatalogProduk() {
     [categories],
   );
 
+  const selectedCats = useMemo(() => {
+    const valid = new Set(categoryList.map((category) => category.name));
+    return new Set(
+      searchParams
+        .getAll("kategori")
+        .filter((name) => name.length > 0 && valid.has(name)),
+    );
+  }, [searchParams, categoryList]);
+
   const visible = useMemo(() => {
     let list = productList;
-    if (selectedCats.length > 0) {
-      list = list.filter((product) => selectedCats.includes(product.category));
+    if (selectedCats.size > 0) {
+      list = list.filter((product) => selectedCats.has(product.category));
     }
     if (selectedPrices.length > 0) {
       list = list.filter((product) =>
@@ -82,12 +92,30 @@ export default function KatalogProduk() {
     [visible, safePage],
   );
 
-  function toggleCat(name: string) {
-    setSelectedCats((prev) =>
-      prev.includes(name) ? prev.filter((c) => c !== name) : [...prev, name],
-    );
-    setPage(1);
-  }
+  const toggleCat = useCallback(
+    (name: string) => {
+      const params = new URLSearchParams(searchParams.toString());
+      const current = params.getAll("kategori");
+      const isSelected = current.includes(name);
+      const next = isSelected
+        ? current.filter((value) => value !== name)
+        : [...current, name];
+
+      params.delete("kategori");
+      const seen = new Set<string>();
+      for (const value of next) {
+        if (value.length > 0 && !seen.has(value)) {
+          seen.add(value);
+          params.append("kategori", value);
+        }
+      }
+
+      setPage(1);
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    },
+    [searchParams, pathname, router],
+  );
 
   function togglePrice(index: number) {
     setSelectedPrices((prev) =>
@@ -97,12 +125,15 @@ export default function KatalogProduk() {
   }
 
   function clearAll() {
-    setSelectedCats([]);
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("kategori");
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
     setSelectedPrices([]);
     setPage(1);
   }
 
-  const hasAnyFilter = selectedCats.length > 0 || selectedPrices.length > 0;
+  const hasAnyFilter = selectedCats.size > 0 || selectedPrices.length > 0;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
@@ -166,7 +197,7 @@ export default function KatalogProduk() {
                 {categoryList.map((category) => {
                   const name = category.name;
                   const count = category.productCount;
-                  const checked = selectedCats.includes(name);
+                  const checked = selectedCats.has(name);
                   return (
                     <li key={category.id}>
                       <label className="flex cursor-pointer items-center gap-2.5 text-xs text-slate-600">
